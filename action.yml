@@ -121,11 +121,31 @@ runs:
     - name: Configure ImageMagick
       shell: bash
       run: |
-        sudo sed -n -i '/disable ghostscript format types/,+6d' /etc/ImageMagick-6/policy.xml
-        sudo sed -n -i -E 's/name="memory" value=".+"/name="memory" value="8GiB"/g' /etc/ImageMagick-6/policy.xml
-        sudo sed -n -i -E 's/name="map" value=".+"/name="map" value="8GiB"/g' /etc/ImageMagick-6/policy.xml
-        sudo sed -n -i -E 's/name="area" value=".+"/name="area" value="8GiB"/g' /etc/ImageMagick-6/policy.xml
-        sudo sed -n -i -E 's/name="disk" value=".+"/name="disk" value="8GiB"/g' /etc/ImageMagick-6/policy.xml
+        if command -v magick >/dev/null 2>&1; then
+          imagemagick_cmd="magick"
+        else
+          imagemagick_cmd="convert"
+        fi
+
+        policy_path=$("$imagemagick_cmd" -list policy 2>/dev/null \
+          | awk '/^[[:space:]]*Path: \// { sub(/^[[:space:]]*Path: /, ""); if (first == "") first = $0 } END { if (first != "") print first }' \
+          || true)
+
+        if [[ -z "$policy_path" || ! -f "$policy_path" ]]; then
+          policy_path=$(sudo find /etc -maxdepth 3 -type f -path '*ImageMagick*/policy.xml' -print -quit 2>/dev/null || true)
+        fi
+
+        if [[ -z "$policy_path" || ! -f "$policy_path" ]]; then
+          echo "No ImageMagick policy.xml found; skipping policy configuration."
+          exit 0
+        fi
+
+        echo "Configuring ImageMagick policy at $policy_path"
+        sudo sed -i '/disable ghostscript format types/,+6d' "$policy_path"
+        sudo sed -i -E 's/name="memory" value=".+"/name="memory" value="8GiB"/g' "$policy_path"
+        sudo sed -i -E 's/name="map" value=".+"/name="map" value="8GiB"/g' "$policy_path"
+        sudo sed -i -E 's/name="area" value=".+"/name="area" value="8GiB"/g' "$policy_path"
+        sudo sed -i -E 's/name="disk" value=".+"/name="disk" value="8GiB"/g' "$policy_path"
 
     - name: Convert README.md to HTML
       shell: bash
@@ -169,16 +189,22 @@ runs:
         mkdir -p "$INPUT_IMAGES_UPLOAD_PATH"
         rm -rf "$INPUT_IMAGES_UPLOAD_PATH"/*
 
-        convert "$INPUT_LOGO_PATH" -resize "$INPUT_IMAGE_SIZE" -background "$INPUT_BACKGROUND_COLOR" -gravity center -extent "$INPUT_IMAGE_SIZE" "$INPUT_LOGO_UPLOAD_PATH"
+        if command -v magick >/dev/null 2>&1; then
+          imagemagick_cmd="magick"
+        else
+          imagemagick_cmd="convert"
+        fi
+
+        "$imagemagick_cmd" "$INPUT_LOGO_PATH" -resize "$INPUT_IMAGE_SIZE" -background "$INPUT_BACKGROUND_COLOR" -gravity center -extent "$INPUT_IMAGE_SIZE" "$INPUT_LOGO_UPLOAD_PATH"
 
         for file in $INPUT_IMAGES_PATH/*; do
           if [[ -f $file ]]; then
             filename=$(basename -- "$file")
             if file --mime-type "$file" | grep -qE 'image/(jpeg|png|gif|tiff|bmp)'; then
               if [[ $file == *.gif ]]; then
-                convert "${file}[0]" -resize "$INPUT_IMAGE_SIZE" -background "$INPUT_BACKGROUND_COLOR" -gravity center -extent "$INPUT_IMAGE_SIZE" "$INPUT_IMAGES_UPLOAD_PATH/${filename}.png"
+                "$imagemagick_cmd" "${file}[0]" -resize "$INPUT_IMAGE_SIZE" -background "$INPUT_BACKGROUND_COLOR" -gravity center -extent "$INPUT_IMAGE_SIZE" "$INPUT_IMAGES_UPLOAD_PATH/${filename}.png"
               else
-                convert "$file" -resize $INPUT_IMAGE_SIZE -background "$INPUT_BACKGROUND_COLOR" -gravity center -extent $INPUT_IMAGE_SIZE "$INPUT_IMAGES_UPLOAD_PATH/$filename"
+                "$imagemagick_cmd" "$file" -resize $INPUT_IMAGE_SIZE -background "$INPUT_BACKGROUND_COLOR" -gravity center -extent $INPUT_IMAGE_SIZE "$INPUT_IMAGES_UPLOAD_PATH/$filename"
               fi
             fi
           fi
