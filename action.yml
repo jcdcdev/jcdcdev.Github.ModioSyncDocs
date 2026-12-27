@@ -171,16 +171,16 @@ runs:
 
           printf -v JSON_DATA '
           {
-            "project": "%s",
-            "author": "%s",
-            "version": "%s"
+            "project.text": "%s",
+            "author.text": "%s",
+            "version.text": "%s"
           }' "$INPUT_PROJECT_NAME" "$INPUT_PROJECT_AUTHOR" "$INPUT_VERSION"
 
-          curl "https://api.imejis.io/api/designs/$INPUT_IMEJIS_DESIGN_ID" \
+          curl --fail --silent --show-error "https://render.imejis.io/v1/$INPUT_IMEJIS_DESIGN_ID" \
             --header "dma-api-key: $INPUT_IMEJIS_KEY" \
             --header 'Content-Type: application/json' \
             --data "$JSON_DATA" \
-            --output "$INPUT_LOGO_PATH"     
+            --output "$INPUT_LOGO_PATH"
         fi
 
     - name: Resize images for mod.io
