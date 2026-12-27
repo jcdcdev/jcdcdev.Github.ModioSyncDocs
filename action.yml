@@ -219,7 +219,7 @@ runs:
       shell: bash
       run: |
         response_file=$(mktemp)
-        status=$(curl -sS -o "$response_file" -w "%{http_code}" -H "Authorization: Bearer $INPUT_MODIO_TOKEN" "https://api.mod.io/v1/games/$INPUT_MODIO_GAME/mods/$INPUT_MODIO_MOD")
+        status=$(curl -sS -o "$response_file" -w "%{http_code}" -H "Authorization: Bearer $INPUT_MODIO_TOKEN" "https://g-$INPUT_MODIO_GAME.modapi.io/v1/games/$INPUT_MODIO_GAME/mods/$INPUT_MODIO_MOD")
         response=$(cat "$response_file")
         rm -f "$response_file"
 
@@ -236,7 +236,7 @@ runs:
 
         for image in $jsonResponse; do
           filename=$(echo "$image" | base64 --decode | jq -r '.filename')
-          del_status=$(curl -sS -o /dev/null -w "%{http_code}" -X DELETE "https://api.mod.io/v1/games/$INPUT_MODIO_GAME/mods/$INPUT_MODIO_MOD/media" \
+          del_status=$(curl -sS -o /dev/null -w "%{http_code}" -X DELETE "https://g-$INPUT_MODIO_GAME.modapi.io/v1/games/$INPUT_MODIO_GAME/mods/$INPUT_MODIO_MOD/media" \
           -H "Authorization: Bearer $INPUT_MODIO_TOKEN" \
           -d "images[]=$filename")
           if [[ "$del_status" -lt 200 || "$del_status" -ge 300 ]]; then
@@ -248,7 +248,7 @@ runs:
     - name: Upload images to mod.io
       shell: bash
       run: |
-        curl --fail-with-body -sS "https://api.mod.io/v1/games/$INPUT_MODIO_GAME/mods/$INPUT_MODIO_MOD/media" \
+        curl --fail-with-body -sS "https://g-$INPUT_MODIO_GAME.modapi.io/v1/games/$INPUT_MODIO_GAME/mods/$INPUT_MODIO_MOD/media" \
         -H "Authorization: Bearer $INPUT_MODIO_TOKEN" \
         -F "logo=@$INPUT_LOGO_UPLOAD_PATH" \
         -F "images=@$INPUT_IMAGE_ZIP"
@@ -256,7 +256,7 @@ runs:
     - name: Update modio mod description
       shell: bash
       run: |
-        curl --fail-with-body -sS -X PUT "https://api.mod.io/v1/games/$INPUT_MODIO_GAME/mods/$INPUT_MODIO_MOD" \
+        curl --fail-with-body -sS -X POST "https://g-$INPUT_MODIO_GAME.modapi.io/v1/games/$INPUT_MODIO_GAME/mods/$INPUT_MODIO_MOD" \
         -H "Authorization: Bearer $INPUT_MODIO_TOKEN" \
         -d "description=$INPUT_README_HTML" \
         -d "homepage_url=$INPUT_PROJECT_URL"
