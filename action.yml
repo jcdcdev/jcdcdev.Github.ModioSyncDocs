@@ -258,5 +258,5 @@ runs:
       run: |
         curl --fail-with-body -sS -X POST "https://g-$INPUT_MODIO_GAME.modapi.io/v1/games/$INPUT_MODIO_GAME/mods/$INPUT_MODIO_MOD" \
         -H "Authorization: Bearer $INPUT_MODIO_TOKEN" \
-        -d "description=$INPUT_README_HTML" \
-        -d "homepage_url=$INPUT_PROJECT_URL"
+        --form-string "description=$INPUT_README_HTML" \
+        --form-string "homepage_url=$INPUT_PROJECT_URL"
