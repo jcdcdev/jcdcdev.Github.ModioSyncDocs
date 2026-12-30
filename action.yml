@@ -150,10 +150,10 @@ runs:
     - name: Convert README.md to HTML
       shell: bash
       run: |
-        pandoc $INPUT_README_PATH -o README.html --quiet
-        readme_html_single_line=$(cat README.html | tr '\n' ' ')
-        readme_encoded=$(echo -n "$readme_html_single_line" | jq -s -R -r @uri)
-        echo "INPUT_README_HTML=$(printf '%q' "$readme_encoded")" >> $GITHUB_ENV
+        pandoc "$INPUT_README_PATH" -o README.html --quiet
+        readme_html_single_line=$(tr '\n' ' ' < README.html)
+        readme_base64=$(printf '%s' "$readme_html_single_line" | base64 -w0)
+        echo "INPUT_README_HTML_B64=$readme_base64" >> "$GITHUB_ENV"
 
     - name: Generate Logo
       shell: bash
@@ -256,7 +256,8 @@ runs:
     - name: Update modio mod description
       shell: bash
       run: |
+        readme_html=$(printf '%s' "$INPUT_README_HTML_B64" | base64 -d)
         curl --fail-with-body -sS -X POST "https://g-$INPUT_MODIO_GAME.modapi.io/v1/games/$INPUT_MODIO_GAME/mods/$INPUT_MODIO_MOD" \
         -H "Authorization: Bearer $INPUT_MODIO_TOKEN" \
-        --form-string "description=$INPUT_README_HTML" \
+        --form-string "description=$readme_html" \
         --form-string "homepage_url=$INPUT_PROJECT_URL"
